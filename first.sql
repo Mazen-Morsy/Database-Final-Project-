@@ -60,3 +60,67 @@ CHECK (CHAR_LENGTH(TRIM(name)) > 0);
 
 
 
+
+-- 2nd operation
+
+-- search for an existing book
+SELECT *
+FROM books
+WHERE isbn = '9781234567890';
+
+
+-- u can also search by title
+SELECT *
+FROM books
+WHERE title LIKE '%Artificial Intelligence%';
+
+-- ana el admin wants to change the book's price and stock quantity
+UPDATE books
+SET price = 400.00,
+    quantity = 25
+WHERE isbn = '9781234567890';
+
+-- check the results ya zmely
+SELECT *
+FROM books
+WHERE isbn = '9781234567890';
+
+--The admin cannot update the quantity of a book if this update will cause the quantity of a book in stock to be negative.
+-- fa hn3ml el constraint da 3shan el admin ma y2drsh y7sl el quantity negative
+--We'll create a trigger to enforce this rule
+
+DELIMITER //
+
+CREATE TRIGGER prevent_negative_stock
+BEFORE UPDATE ON books
+FOR EACH ROW
+BEGIN
+    IF NEW.quantity < 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Book quantity cannot be negative';
+    END IF;
+END//
+
+DELIMITER ;
+
+/*SQL statement	Meaning
+CREATE TRIGGER	Creates a database trigger
+BEFORE UPDATE	Executes before updating a book
+ON books	Trigger belongs to the books table
+FOR EACH ROW	Checks every affected row
+NEW.quantity	The new quantity being submitted
+IF NEW.quantity < 0	Checks whether the new quantity is negative
+SIGNAL SQLSTATE '45000'	Raises a custom error and rejects the update*/
+
+--test using negative (invalid) quantity)
+UPDATE books
+SET quantity = -5
+WHERE isbn = '9781234567890';
+--tb3un hydeek error
+
+
+--show existed triggers
+SHOW TRIGGERS;
+
+
+
