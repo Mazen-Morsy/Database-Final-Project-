@@ -183,3 +183,30 @@ WHERE isbn = '9781234567890';
 -- The trigger condition uses < (below), not <= (at or below).
 -- A change from above the threshold to exactly the threshold will not
 -- create an order.
+
+
+
+-- Operation 4: Confirm Publisher Orders
+-- AFTER UPDATE trigger on publisher_orders.
+-- When an order changes from Pending to Confirmed,
+-- the trigger automatically adds the ordered quantity
+-- to the corresponding book's stock.
+-- Prevents duplicate stock increases.
+
+DELIMITER //
+
+CREATE TRIGGER confirm_publisher_order
+AFTER UPDATE ON publisher_orders
+FOR EACH ROW
+BEGIN
+    IF OLD.status = 'Pending'
+       AND NEW.status = 'Confirmed' THEN
+
+        UPDATE books
+        SET quantity = quantity + NEW.quantity
+        WHERE isbn = NEW.isbn;
+
+    END IF;
+END //
+
+DELIMITER ;
