@@ -123,4 +123,18 @@ WHERE isbn = '9781234567890';
 SHOW TRIGGERS;
 
 
+-- lw hns7b books lazem n update el quantity w 3mlna el trigger bta3 el negative, dah (b)
+-- Show the quantity before the update
+SELECT quantity AS quantity_before
+FROM books
+WHERE isbn = '9781234567890';
 
+-- Deduct 3 sold copies
+UPDATE books
+SET quantity = quantity - 3
+WHERE isbn = '9781234567890';
+
+-- Show the quantity after the update
+SELECT quantity AS quantity_after
+FROM books
+WHERE isbn = '9781234567890';
