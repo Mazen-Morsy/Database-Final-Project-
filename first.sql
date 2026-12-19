@@ -138,3 +138,48 @@ WHERE isbn = '9781234567890';
 SELECT quantity AS quantity_after
 FROM books
 WHERE isbn = '9781234567890';
+
+
+
+
+
+
+-- operation 3
+-- Example: if the current quantity is 10 and threshold is 5,
+-- changing quantity to 7 should NOT create a publisher order.
+-- Run only if the current quantity is greater than 7 and threshold is 5.
+UPDATE books
+SET quantity = 7
+WHERE isbn = '9781234567890';
+
+-- Check publisher orders. No new order should have been created by Test A.
+SELECT *
+FROM publisher_orders
+WHERE isbn = '9781234567890';
+
+-- Test B: Move the quantity from ABOVE the threshold to BELOW it.
+-- Example: with threshold = 5, changing quantity from 7 to 4
+-- SHOULD automatically create a pending order for 10 books.
+UPDATE books
+SET quantity = 4
+WHERE isbn = '9781234567890';
+
+-- Verify that the order was created automatically.
+SELECT *
+FROM publisher_orders
+WHERE isbn = '9781234567890'
+ORDER BY order_id DESC;
+
+-- Check the book's current stock.
+SELECT isbn, title, quantity, threshold
+FROM books
+WHERE isbn = '9781234567890';
+
+-- NOTE:
+-- If your book's current quantity or threshold differs from the examples,
+-- adjust the test values so Test A stays above the threshold and Test B
+-- crosses from above the threshold to below it.
+--
+-- The trigger condition uses < (below), not <= (at or below).
+-- A change from above the threshold to exactly the threshold will not
+-- create an order.
