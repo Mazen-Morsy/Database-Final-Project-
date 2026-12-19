@@ -210,3 +210,45 @@ BEGIN
 END //
 
 DELIMITER ;
+
+
+-- ============================================
+-- Operation 5: Search for Books
+-- Allows admins and customers to search by ISBN,
+-- title, category, author, or publisher.
+-- Returns book details and stock availability.
+-- ============================================
+
+SELECT
+    b.isbn,
+    b.title,
+    COALESCE(
+        GROUP_CONCAT(DISTINCT ba.author_name SEPARATOR ', '),
+        'Not specified'
+    ) AS authors,
+    p.name AS publisher,
+    b.pub_year,
+    b.price,
+    b.category,
+    b.quantity,
+    CASE
+        WHEN b.quantity > 0 THEN 'Available'
+        ELSE 'Out of Stock'
+    END AS availability
+
+FROM books b
+JOIN publishers p
+    ON b.publisher_id = p.publisher_id
+LEFT JOIN book_authors ba
+    ON b.isbn = ba.isbn
+
+WHERE
+    b.isbn COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')
+    OR b.title COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')
+    OR b.category COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')
+    OR ba.author_name COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')
+    OR p.name COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', ?, '%')
+
+GROUP BY
+    b.isbn, b.title, p.name,
+    b.pub_year, b.price, b.category, b.quantity;
