@@ -83,76 +83,313 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 ?>
 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Profile - Book Haven</title>
-    <link rel="stylesheet" href="../assets/css/style.css">
+    <title>My Profile | Book Haven</title>
+
+    <link rel="stylesheet" href="/bookstore/assets/css/style.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        .profile-page {
+            background: #f8f6f2;
+            min-height: 85vh;
+            padding: 55px 20px;
+        }
+
+        .profile-wrapper {
+            max-width: 850px;
+            margin: auto;
+        }
+
+        .profile-heading {
+            margin-bottom: 30px;
+        }
+
+        .profile-heading h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 36px;
+            color: #302b25;
+            margin-bottom: 8px;
+        }
+
+        .profile-heading p {
+            color: #77716a;
+            font-size: 15px;
+        }
+
+        .profile-card {
+            background: white;
+            border-radius: 16px;
+            padding: 35px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.05);
+        }
+
+        .profile-top {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            padding-bottom: 25px;
+            border-bottom: 1px solid #eee9e2;
+            margin-bottom: 28px;
+        }
+
+        .profile-avatar {
+            width: 65px;
+            height: 65px;
+            border-radius: 50%;
+            background: #e9dfd1;
+            color: #795b3b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 25px;
+            font-weight: 700;
+        }
+
+        .profile-top h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: 23px;
+            color: #302b25;
+            margin: 0 0 5px;
+        }
+
+        .profile-top span {
+            color: #888;
+            font-size: 14px;
+        }
+
+        .profile-form {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .form-group.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .form-group label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #51483e;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 13px 14px;
+            border: 1px solid #e5dfd6;
+            border-radius: 8px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            color: #302b25;
+            background: #fff;
+            outline: none;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            border-color: #9a7651;
+        }
+
+        .form-group input:disabled {
+            background: #f5f3ef;
+            color: #888;
+            cursor: not-allowed;
+        }
+
+        .form-group textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .profile-actions {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .save-button {
+            background: #795b3b;
+            color: white;
+            border: none;
+            padding: 13px 25px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .save-button:hover {
+            background: #60452c;
+        }
+
+        .back-link {
+            color: #795b3b;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .back-link:hover {
+            text-decoration: underline;
+        }
+
+        .profile-message {
+            padding: 13px 16px;
+            border-radius: 8px;
+            margin-bottom: 22px;
+            font-size: 14px;
+        }
+
+        .profile-message.success {
+            background: #eaf5ec;
+            color: #28633a;
+        }
+
+        .profile-message.error {
+            background: #fcebea;
+            color: #a3332c;
+        }
+
+        @media (max-width: 600px) {
+            .profile-card {
+                padding: 22px;
+            }
+
+            .profile-form {
+                grid-template-columns: 1fr;
+            }
+
+            .profile-heading h1 {
+                font-size: 29px;
+            }
+
+            .profile-actions {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .save-button {
+                width: 100%;
+            }
+        }
+    </style>
 </head>
+
 <body>
 
-<div class="container">
-    <h1>My Profile</h1>
-    <p>View and update your personal information.</p>
+<?php include '../includes/header.php'; ?>
 
-    <?php if ($message): ?>
-        <p>
-            <?= htmlspecialchars($message) ?>
-        </p>
-    <?php endif; ?>
+<section class="profile-page">
+    <div class="profile-wrapper">
 
-    <form method="POST" action="profile.php">
+        <div class="profile-heading">
+            <h1>My Profile</h1>
+            <p>Manage your personal information and keep your account up to date.</p>
+        </div>
 
-        <label>Username</label>
-        <input
-            type="text"
-            value="<?= htmlspecialchars($customer['username']) ?>"
-            disabled
-        >
+        <div class="profile-card">
 
-        <label>First Name *</label>
-        <input
-            type="text"
-            name="first_name"
-            value="<?= htmlspecialchars($customer['first_name']) ?>"
-            required
-        >
+            <div class="profile-top">
+                <div class="profile-avatar">
+                    <?= strtoupper(substr($customer['first_name'] ?: $customer['username'], 0, 1)) ?>
+                </div>
 
-        <label>Last Name *</label>
-        <input
-            type="text"
-            name="last_name"
-            value="<?= htmlspecialchars($customer['last_name']) ?>"
-            required
-        >
+                <div>
+                    <h2>
+                        <?= htmlspecialchars($customer['first_name'] . ' ' . $customer['last_name']) ?>
+                    </h2>
+                    <span>@<?= htmlspecialchars($customer['username']) ?></span>
+                </div>
+            </div>
 
-        <label>Email *</label>
-        <input
-            type="email"
-            name="email"
-            value="<?= htmlspecialchars($customer['email']) ?>"
-            required
-        >
+            <?php if ($message): ?>
+                <div class="profile-message <?= htmlspecialchars($message_type) ?>">
+                    <?= htmlspecialchars($message) ?>
+                </div>
+            <?php endif; ?>
 
-        <label>Phone</label>
-        <input
-            type="text"
-            name="phone"
-            value="<?= htmlspecialchars($customer['phone'] ?? '') ?>"
-        >
+            <form method="POST" action="profile.php" class="profile-form">
 
-        <label>Shipping Address</label>
-        <textarea name="shipping_address"><?= htmlspecialchars($customer['shipping_address'] ?? '') ?></textarea>
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text"
+                           value="<?= htmlspecialchars($customer['username']) ?>"
+                           disabled>
+                </div>
 
-        <button type="submit">Save Changes</button>
-    </form>
+                <div class="form-group">
+                    <label>Email Address *</label>
+                    <input type="email"
+                           name="email"
+                           value="<?= htmlspecialchars($customer['email']) ?>"
+                           required>
+                </div>
 
-    <p>
-        <a href="../index.php">Back to Home</a>
-    </p>
-</div>
+                <div class="form-group">
+                    <label>First Name *</label>
+                    <input type="text"
+                           name="first_name"
+                           value="<?= htmlspecialchars($customer['first_name']) ?>"
+                           required>
+                </div>
+
+                <div class="form-group">
+                    <label>Last Name *</label>
+                    <input type="text"
+                           name="last_name"
+                           value="<?= htmlspecialchars($customer['last_name']) ?>"
+                           required>
+                </div>
+
+                <div class="form-group full-width">
+                    <label>Phone Number</label>
+                    <input type="text"
+                           name="phone"
+                           value="<?= htmlspecialchars($customer['phone'] ?? '') ?>">
+                </div>
+
+                <div class="form-group full-width">
+                    <label>Shipping Address</label>
+                    <textarea name="shipping_address"><?= htmlspecialchars($customer['shipping_address'] ?? '') ?></textarea>
+                </div>
+
+                <div class="profile-actions">
+                    <button type="submit" class="save-button">
+                        Save Changes
+                    </button>
+
+                    <a href="/bookstore/" class="back-link">
+                        Back to Home
+                    </a>
+                </div>
+
+            </form>
+        </div>
+
+    </div>
+</section>
+
+<?php include '../includes/footer.php'; ?>
 
 </body>
 </html>
