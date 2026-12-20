@@ -1,12 +1,16 @@
 
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 require_once '../config/database.php';
 
+// Get search filters
 $search = trim($_GET['search'] ?? '');
 $category = trim($_GET['category'] ?? '');
 
+// Search books
 $sql = "
     SELECT
         b.isbn,
@@ -208,20 +212,49 @@ $books = $stmt->fetchAll(PDO::FETCH_ASSOC);
             color: #b33c35;
         }
 
-        .book-card a {
-            display: block;
-            text-align: center;
-            background: #795b3b;
-            color: white;
-            text-decoration: none;
-            padding: 11px;
-            border-radius: 7px;
-            font-size: 14px;
+        /* Add to Cart section */
+        .add-to-cart-form {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 5px;
+        }
+
+        .add-to-cart-form label {
+            font-size: 13px;
+            color: #77716a;
             font-weight: 600;
         }
 
-        .book-card a:hover {
+        .add-to-cart-form input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 10px;
+            border: 1px solid #e5dfd6;
+            border-radius: 7px;
+            font-size: 14px;
+        }
+
+        .add-to-cart-button {
+            width: 100%;
+            background: #795b3b;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 7px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .add-to-cart-button:hover {
             background: #60452c;
+        }
+
+        .add-to-cart-button:disabled {
+            background: #999;
+            cursor: not-allowed;
         }
 
         .no-results {
@@ -340,22 +373,60 @@ $books = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         </div>
 
                         <div class="book-price">
-                            $<?= number_format((float)$book['price'], 2) ?>
+                            <?= number_format((float)$book['price'], 2) ?> EGP
                         </div>
 
                         <?php if ($book['quantity'] > 0): ?>
+
                             <div class="availability available">
                                 In Stock (<?= (int)$book['quantity'] ?> available)
                             </div>
+
+                            <!-- Add to Cart Form -->
+                            <form action="cart.php" method="POST"
+                                  class="add-to-cart-form">
+
+                                <input type="hidden" name="action" value="add">
+
+                                <input
+                                    type="hidden"
+                                    name="isbn"
+                                    value="<?= htmlspecialchars($book['isbn']) ?>"
+                                >
+
+                                <label for="quantity-<?= htmlspecialchars($book['isbn']) ?>">
+                                    Select Quantity:
+                                </label>
+
+                                <input
+                                    type="number"
+                                    id="quantity-<?= htmlspecialchars($book['isbn']) ?>"
+                                    name="quantity"
+                                    value="1"
+                                    min="1"
+                                    max="<?= (int)$book['quantity'] ?>"
+                                    required
+                                >
+
+                                <button type="submit" class="add-to-cart-button">
+                                    Add to Cart 🛒
+                                </button>
+
+                            </form>
+
                         <?php else: ?>
+
                             <div class="availability unavailable">
                                 Out of Stock
                             </div>
-                        <?php endif; ?>
 
-                        <a href="/bookstore/">
-                            Back to Bookstore
-                        </a>
+                            <button type="button"
+                                    class="add-to-cart-button"
+                                    disabled>
+                                Out of Stock
+                            </button>
+
+                        <?php endif; ?>
 
                     </div>
 
