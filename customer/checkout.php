@@ -6,18 +6,23 @@ if (session_status() === PHP_SESSION_NONE) {
 
 require_once '../config/database.php';
 
-// Customer must be logged in
+// Customers must be logged in.
 if (!isset($_SESSION['customer_id'])) {
     header("Location: ../auth/login.php");
     exit;
 }
 
-$customerId = $_SESSION['customer_id'];
-$message = '';
-$success = false;
-$orderId = null;
+// Make sure the cart exists.
+if (!isset($_SESSION['cart'])) {
+    $_SESSION['cart'] = [];
+}
 
-// Get customer information
+$customerId = (int) $_SESSION['customer_id'];
+$error = '';
+$success = isset($_GET['success']) && $_GET['success'] === '1';
+$orderId = isset($_GET['order_id']) ? (int) $_GET['order_id'] : 0;
+
+// Get customer information.
 $stmt = $pdo->prepare("
     SELECT first_name, last_name, email, phone, shipping_address
     FROM customers
@@ -33,38 +38,65 @@ if (!$customer) {
     exit;
 }
 
-// Handle successful order redirect
-if (isset($_GET['success'], $_GET['order_id'])) {
-    $success = true;
-    $orderId = (int)$_GET['order_id'];
-}
+// Process checkout.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
 
-// Initialize cart
-if (!isset($_SESSION['cart'])) {
-    $_SESSION['cart'] = [];
-}
+    $cardNumber = preg_replace('/\D/', '', $_POST['card_number'] ?? '');
+    $expiry = trim($_POST['expiry_date'] ?? '');
 
-// Place order
-if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
-    isset($_POST['place_order'])) {
+    // Our simulated test card.
+    $validTestCard = '4242424242424242';
 
-    if (empty($_SESSION['cart'])) {
-        $message = "Your cart is empty.";
-    } elseif (empty(trim($customer['shipping_address'] ?? ''))) {
-        $message = "Please add a shipping address to your profile first.";
-    } else {
+    // Check card number.
+    if ($cardNumber !== $validTestCard) {
+        $error = "Invalid card number. Please use the demo test card.";
+    }
+
+    // Check expiry format.
+    elseif (!preg_match('/^(0[1-9]|1[0-2])\/(\d{2})$/', $expiry, $matches)) {
+        $error = "Please enter the expiry date in MM/YY format.";
+    }
+
+    // Check whether the card has expired.
+    else {
+        $month = (int) $matches[1];
+        $year = 2000 + (int) $matches[2];
+
+        $expiryDate = DateTimeImmutable::createFromFormat(
+            '!Y-n-j',
+            "$year-$month-1"
+        );
+
+        $currentMonth = new DateTimeImmutable('first day of this month');
+
+        if (!$expiryDate || $expiryDate < $currentMonth) {
+            $error = "This card has expired. Please enter a future expiry date.";
+        }
+    }
+
+    if ($error === '' && empty($_SESSION['cart'])) {
+        $error = "Your cart is empty.";
+    }
+
+    if ($error === '' && empty(trim($customer['shipping_address'] ?? ''))) {
+        $error = "Please add a shipping address to your profile before checkout.";
+    }
+
+    // Only proceed if the simulated card is valid.
+    if ($error === '') {
         try {
             $pdo->beginTransaction();
 
-            // Lock and check every book before purchasing
-            $cartBooks = [];
+            $cartItems = $_SESSION['cart'];
             $total = 0;
+            $books = [];
 
-            foreach ($_SESSION['cart'] as $isbn => $cartQuantity) {
-                $cartQuantity = (int)$cartQuantity;
+            // Lock books and check their stock.
+            foreach ($cartItems as $isbn => $quantity) {
+                $quantity = (int) $quantity;
 
-                if ($cartQuantity < 1) {
-                    throw new Exception("Invalid book quantity.");
+                if ($quantity < 1) {
+                    throw new Exception("Invalid quantity in your cart.");
                 }
 
                 $stmt = $pdo->prepare("
@@ -77,103 +109,117 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
                 $book = $stmt->fetch(PDO::FETCH_ASSOC);
 
                 if (!$book) {
-                    throw new Exception("A book in your cart no longer exists.");
+                    throw new Exception("A book in your cart could not be found.");
                 }
 
-                if ($book['quantity'] < $cartQuantity) {
+                if ($quantity > (int) $book['quantity']) {
                     throw new Exception(
-                        "Not enough stock for: " . $book['title']
+                        "Not enough stock for " . $book['title'] .
+                        ". Available quantity: " . $book['quantity']
                     );
                 }
 
-                $cartBooks[] = [
-                    'isbn' => $book['isbn'],
-                    'quantity' => $cartQuantity,
-                    'price' => $book['price']
-                ];
+                $book['cart_quantity'] = $quantity;
+                $books[] = $book;
 
-                $total += $book['price'] * $cartQuantity;
+                $total += (float) $book['price'] * $quantity;
             }
 
-            // Create sale record
+            // Create the sale.
             $stmt = $pdo->prepare("
                 INSERT INTO sales (customer_id)
                 VALUES (?)
             ");
             $stmt->execute([$customerId]);
 
-            $newOrderId = $pdo->lastInsertId();
+            $saleId = (int) $pdo->lastInsertId();
 
-            // Insert sale items and decrease book stock
-            foreach ($cartBooks as $item) {
-
-                $stmt = $pdo->prepare("
-                    INSERT INTO sale_items
+            // Record the purchased books and deduct their stock.
+            $saleItemStmt = $pdo->prepare("
+                INSERT INTO sale_items
                     (sale_id, isbn, quantity, unit_price)
-                    VALUES (?, ?, ?, ?)
-                ");
+                VALUES (?, ?, ?, ?)
+            ");
 
-                $stmt->execute([
-                    $newOrderId,
-                    $item['isbn'],
-                    $item['quantity'],
-                    $item['price']
+            $stockStmt = $pdo->prepare("
+                UPDATE books
+                SET quantity = quantity - ?
+                WHERE isbn = ?
+            ");
+
+            foreach ($books as $book) {
+                $saleItemStmt->execute([
+                    $saleId,
+                    $book['isbn'],
+                    $book['cart_quantity'],
+                    $book['price']
                 ]);
 
-                $stmt = $pdo->prepare("
-                    UPDATE books
-                    SET quantity = quantity - ?
-                    WHERE isbn = ?
-                ");
-
-                $stmt->execute([
-                    $item['quantity'],
-                    $item['isbn']
+                $stockStmt->execute([
+                    $book['cart_quantity'],
+                    $book['isbn']
                 ]);
             }
 
-            // Commit all order changes
+            // Record the simulated payment.
+            // Card details are deliberately NOT stored.
+            $transactionReference = 'DEMO-' . strtoupper(bin2hex(random_bytes(8)));
+
+            $paymentStmt = $pdo->prepare("
+                INSERT INTO payments
+                    (sale_id, payment_method, payment_status,
+                     transaction_reference, amount)
+                VALUES (?, 'Card', 'Simulated', ?, ?)
+            ");
+
+            $paymentStmt->execute([
+                $saleId,
+                $transactionReference,
+                $total
+            ]);
+
+            // Finish the transaction.
             $pdo->commit();
 
-            // Empty cart after successful order
+            // Clear the cart after successful checkout.
             $_SESSION['cart'] = [];
 
             header(
-                "Location: checkout.php?success=1&order_id=" .
-                $newOrderId
+                "Location: checkout.php?success=1&order_id=" . $saleId
             );
             exit;
 
         } catch (Throwable $e) {
-
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
 
-            $message = $e->getMessage();
+            $error = $e->getMessage();
         }
     }
+
+    // Do not retain card details in the session.
+    unset($_POST['card_number'], $_POST['expiry_date']);
 }
 
-// Calculate cart total for display
+// Load current cart information for display.
 $cartBooks = [];
 $total = 0;
 
-if (!$success && !empty($_SESSION['cart'])) {
+if (!empty($_SESSION['cart'])) {
+    $stmt = $pdo->prepare("
+        SELECT isbn, title, price, quantity
+        FROM books
+        WHERE isbn = ?
+    ");
 
     foreach ($_SESSION['cart'] as $isbn => $quantity) {
-
-        $stmt = $pdo->prepare("
-            SELECT isbn, title, price, quantity
-            FROM books
-            WHERE isbn = ?
-        ");
         $stmt->execute([$isbn]);
         $book = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($book) {
-            $book['cart_quantity'] = (int)$quantity;
-            $book['subtotal'] = $book['price'] * $quantity;
+            $book['cart_quantity'] = (int) $quantity;
+            $book['subtotal'] = (float) $book['price'] * (int) $quantity;
 
             $cartBooks[] = $book;
             $total += $book['subtotal'];
@@ -186,251 +232,251 @@ require_once '../includes/header.php';
 ?>
 
 <style>
-.checkout-page {
-    background: #f8f6f2;
-    min-height: 85vh;
-    padding: 50px 20px;
-}
-
-.checkout-wrapper {
-    max-width: 950px;
-    margin: auto;
-}
-
-.checkout-wrapper h1 {
-    font-family: 'Playfair Display', serif;
-    color: #302b25;
-    margin-bottom: 30px;
-}
-
-.checkout-grid {
-    display: grid;
-    grid-template-columns: 1.2fr 0.8fr;
-    gap: 25px;
-}
-
-.checkout-box {
-    background: white;
+.checkout-container {
+    max-width: 850px;
+    margin: 35px auto;
     padding: 25px;
+}
+
+.checkout-section {
+    background: #fff;
+    padding: 25px;
+    margin-bottom: 22px;
     border-radius: 12px;
-    box-shadow: 0 5px 20px rgba(0,0,0,0.04);
-    margin-bottom: 20px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.07);
 }
 
-.checkout-box h2 {
-    font-family: 'Playfair Display', serif;
-    color: #302b25;
-    font-size: 21px;
+.checkout-section h2 {
     margin-top: 0;
+    color: #263b50;
 }
 
-.customer-details p {
-    color: #665f57;
-    line-height: 1.8;
+.checkout-table {
+    width: 100%;
+    border-collapse: collapse;
 }
 
-.order-item {
-    display: flex;
-    justify-content: space-between;
-    gap: 15px;
-    padding: 13px 0;
-    border-bottom: 1px solid #eee;
-    color: #665f57;
+.checkout-table th,
+.checkout-table td {
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+    text-align: left;
 }
 
-.order-total {
-    display: flex;
-    justify-content: space-between;
-    font-size: 21px;
+.checkout-total {
+    text-align: right;
+    font-size: 22px;
     font-weight: bold;
-    color: #795b3b;
     margin-top: 20px;
+}
+
+.checkout-form label {
+    display: block;
+    margin: 15px 0 7px;
+    font-weight: bold;
+}
+
+.checkout-form input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 7px;
+    box-sizing: border-box;
 }
 
 .checkout-button {
     width: 100%;
-    background: #315b4d;
-    color: white;
+    padding: 14px;
+    margin-top: 22px;
     border: none;
-    padding: 15px;
     border-radius: 7px;
+    background: #263b50;
+    color: white;
     font-size: 16px;
-    font-weight: 600;
     cursor: pointer;
-    margin-top: 20px;
 }
 
 .checkout-button:hover {
-    background: #244638;
+    background: #385675;
 }
 
-.checkout-button:disabled {
-    background: #999;
-    cursor: not-allowed;
+.checkout-error {
+    padding: 13px;
+    margin-bottom: 18px;
+    background: #ffe5e5;
+    color: #a00000;
+    border-radius: 7px;
 }
 
-.checkout-message {
-    background: #fce9e7;
-    color: #a33b3b;
-    padding: 15px;
-    border-radius: 8px;
+.checkout-success {
+    padding: 22px;
+    background: #e5f7e9;
+    color: #17652b;
+    border-radius: 9px;
     margin-bottom: 20px;
 }
 
-.success-box {
-    background: white;
-    padding: 45px 25px;
-    border-radius: 12px;
-    text-align: center;
-}
-
-.success-box h2 {
-    color: #315b4d;
-    font-family: 'Playfair Display', serif;
-}
-
-.success-box p {
-    color: #665f57;
-    line-height: 1.8;
+.demo-note {
+    background: #eef4fb;
+    padding: 13px;
+    border-radius: 7px;
+    margin-top: 15px;
+    font-size: 14px;
 }
 
 .checkout-link {
     display: inline-block;
-    background: #315b4d;
-    color: white;
-    text-decoration: none;
-    padding: 12px 22px;
-    border-radius: 7px;
     margin-top: 15px;
-}
-
-@media (max-width: 700px) {
-    .checkout-grid {
-        grid-template-columns: 1fr;
-    }
+    color: #263b50;
+    font-weight: bold;
 }
 </style>
 
-<section class="checkout-page">
-<div class="checkout-wrapper">
+<div class="checkout-container">
 
     <h1>Checkout</h1>
 
     <?php if ($success): ?>
 
-        <div class="success-box">
-            <h2>Order Placed Successfully!</h2>
-
-            <p>
-                Thank you for shopping with Book Haven.
+        <div class="checkout-success">
+            <h2>Payment Successful!</h2>
+            <p>Your simulated credit card payment was accepted.</p>
+            <p>Your order number is:
+                <strong>#<?= htmlspecialchars((string) $orderId) ?></strong>
             </p>
-
-            <p>
-                Your order number is:
-                <strong>#<?= htmlspecialchars((string)$orderId) ?></strong>
-            </p>
-
-            <a href="../index.php" class="checkout-link">
-                Continue Shopping
-            </a>
+            <p>Your books have been purchased and stock has been updated.</p>
         </div>
+
+        <a class="checkout-link" href="../index.php">
+            Continue Shopping
+        </a>
 
     <?php else: ?>
 
-        <?php if ($message !== ''): ?>
-            <div class="checkout-message">
-                <?= htmlspecialchars($message) ?>
+        <?php if ($error !== ''): ?>
+            <div class="checkout-error">
+                <?= htmlspecialchars($error) ?>
             </div>
         <?php endif; ?>
 
         <?php if (empty($cartBooks)): ?>
 
-            <div class="checkout-box">
-                <h2>Your cart is empty</h2>
-                <p>Add some books before checking out.</p>
-
+            <div class="checkout-section">
+                <p>Your shopping cart is empty.</p>
                 <a href="search.php">Browse Books</a>
             </div>
 
         <?php else: ?>
 
-            <div class="checkout-grid">
+            <div class="checkout-section">
+                <h2>Order Summary</h2>
 
-                <div class="checkout-box customer-details">
-                    <h2>Shipping Information</h2>
+                <table class="checkout-table">
+                    <thead>
+                        <tr>
+                            <th>Book</th>
+                            <th>Unit Price</th>
+                            <th>Quantity</th>
+                            <th>Subtotal</th>
+                        </tr>
+                    </thead>
 
-                    <p>
-                        <strong>Name:</strong>
-                        <?= htmlspecialchars(
-                            $customer['first_name'] . ' ' .
-                            $customer['last_name']
-                        ) ?>
-                    </p>
+                    <tbody>
+                        <?php foreach ($cartBooks as $book): ?>
+                            <tr>
+                                <td><?= htmlspecialchars($book['title']) ?></td>
+                                <td>
+                                    EGP <?= number_format($book['price'], 2) ?>
+                                </td>
+                                <td><?= $book['cart_quantity'] ?></td>
+                                <td>
+                                    EGP <?= number_format($book['subtotal'], 2) ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
 
-                    <p>
-                        <strong>Email:</strong>
-                        <?= htmlspecialchars($customer['email']) ?>
-                    </p>
-
-                    <p>
-                        <strong>Phone:</strong>
-                        <?= htmlspecialchars($customer['phone'] ?? '') ?>
-                    </p>
-
-                    <p>
-                        <strong>Shipping Address:</strong><br>
-                        <?= nl2br(htmlspecialchars(
-                            $customer['shipping_address'] ?? ''
-                        )) ?>
-                    </p>
-
-                    <a href="profile.php">Edit Profile / Address</a>
+                <div class="checkout-total">
+                    Total: EGP <?= number_format($total, 2) ?>
                 </div>
+            </div>
 
-                <div class="checkout-box">
-                    <h2>Your Order</h2>
+            <div class="checkout-section">
+                <h2>Shipping Information</h2>
 
-                    <?php foreach ($cartBooks as $book): ?>
+                <p>
+                    <strong>Customer:</strong>
+                    <?= htmlspecialchars(
+                        $customer['first_name'] . ' ' . $customer['last_name']
+                    ) ?>
+                </p>
 
-                        <div class="order-item">
-                            <div>
-                                <strong>
-                                    <?= htmlspecialchars($book['title']) ?>
-                                </strong>
-                                <br>
-                                Quantity: <?= $book['cart_quantity'] ?>
-                            </div>
+                <p>
+                    <strong>Email:</strong>
+                    <?= htmlspecialchars($customer['email']) ?>
+                </p>
 
-                            <div>
-                                <?= number_format(
-                                    $book['subtotal'], 2
-                                ) ?> EGP
-                            </div>
-                        </div>
+                <p>
+                    <strong>Phone:</strong>
+                    <?= htmlspecialchars($customer['phone'] ?? 'Not provided') ?>
+                </p>
 
-                    <?php endforeach; ?>
+                <p>
+                    <strong>Address:</strong>
+                    <?= htmlspecialchars(
+                        $customer['shipping_address'] ?? 'Not provided'
+                    ) ?>
+                </p>
 
-                    <div class="order-total">
-                        <span>Total</span>
-                        <span>
-                            <?= number_format($total, 2) ?> EGP
-                        </span>
+                <a href="profile.php">Edit Profile / Address</a>
+            </div>
+
+            <div class="checkout-section">
+                <h2>Credit Card Payment</h2>
+
+                <form method="POST" class="checkout-form"
+                      action="checkout.php" autocomplete="off">
+
+                    <label for="card_number">Credit Card Number</label>
+                    <input
+                        type="text"
+                        id="card_number"
+                        name="card_number"
+                        placeholder="4242 4242 4242 4242"
+                        inputmode="numeric"
+                        maxlength="19"
+                        pattern="[0-9 ]{13,19}"
+                        required
+                    >
+
+                    <label for="expiry_date">Expiry Date (MM/YY)</label>
+                    <input
+                        type="text"
+                        id="expiry_date"
+                        name="expiry_date"
+                        placeholder="MM/YY"
+                        maxlength="5"
+                        pattern="(0[1-9]|1[0-2])/[0-9]{2}"
+                        required
+                    >
+
+                    <div class="demo-note">
+                        <strong>University project demo:</strong><br>
+                        Use card number 4242 4242 4242 4242
+                        and any future expiry date in MM/YY format.
+                        No real payment will be processed.
                     </div>
 
-                    <form method="POST">
-                        <button
-                            type="submit"
-                            name="place_order"
-                            class="checkout-button"
-                            <?= empty($customer['shipping_address'])
-                                ? 'disabled' : '' ?>
-                        >
-                            Place Order
-                        </button>
-                    </form>
+                    <button
+                        type="submit"
+                        name="place_order"
+                        class="checkout-button"
+                    >
+                        Pay EGP <?= number_format($total, 2) ?> & Place Order
+                    </button>
 
-                </div>
-
+                </form>
             </div>
 
         <?php endif; ?>
@@ -438,6 +484,5 @@ require_once '../includes/header.php';
     <?php endif; ?>
 
 </div>
-</section>
 
 <?php require_once '../includes/footer.php'; ?>
