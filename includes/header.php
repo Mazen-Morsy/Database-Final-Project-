@@ -32,6 +32,7 @@ $isLoggedIn = isset($_SESSION['customer_id']);
             <a href="/bookstore/customer/search.php">Browse Books</a>
             <?php if ($isLoggedIn): ?>
                 <a href="/bookstore/customer/profile.php">My Profile</a>
+                <a href="/bookstore/customer/orders.php">My Orders</a>
                 <a href="/bookstore/auth/logout.php">Logout</a>
             <?php else: ?>
                 <a href="/bookstore/auth/login.php">Login</a>
