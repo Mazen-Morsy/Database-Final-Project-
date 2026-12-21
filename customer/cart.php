@@ -237,6 +237,17 @@ require_once '../includes/header.php';
         <div class="cart-total">
             Total: <?= number_format($total, 2) ?> EGP
         </div>
+        <div style="text-align: right; margin-top: 20px;">
+    <a href="checkout.php"
+       style="background: #315b4d;
+              color: white;
+              padding: 12px 22px;
+              border-radius: 7px;
+              text-decoration: none;
+              display: inline-block;">
+        Proceed to Checkout
+    </a>
+</div>
 
         <p style="text-align:right; margin-top:20px;">
             <a href="search.php">Continue Shopping</a>
