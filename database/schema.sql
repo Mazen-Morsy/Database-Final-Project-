@@ -99,3 +99,31 @@ CREATE TABLE sale_items (
   CONSTRAINT fk_item_book FOREIGN KEY (isbn)
     REFERENCES books(isbn)
 );
+
+
+
+
+
+
+
+
+
+
+
+
+-- This table connects each successful payment to its sale
+
+CREATE TABLE payments (
+    payment_id INT AUTO_INCREMENT PRIMARY KEY,
+    sale_id INT NOT NULL,
+    payment_method ENUM('Card') NOT NULL DEFAULT 'Card',
+    payment_status ENUM('Simulated', 'Failed') NOT NULL,
+    transaction_reference VARCHAR(100) UNIQUE,
+    amount DECIMAL(10,2) NOT NULL,
+    payment_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_payment_sale
+        FOREIGN KEY (sale_id)
+        REFERENCES sales(sale_id)
+        ON DELETE CASCADE
+);
