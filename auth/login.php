@@ -1,73 +1,202 @@
 
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 require_once '../config/database.php';
+
+if (isset($_SESSION['customer_id'])) {
+    header("Location: ../index.php");
+    exit;
+}
 
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username = trim($_POST['username'] ?? '');
+    $password = $_POST['password'] ?? '';
 
-    $username = trim($_POST['username']);
-    $password = $_POST['password'];
-
-    $stmt = $pdo->prepare(
-        "SELECT * FROM customers WHERE username = ?"
-    );
-    $stmt->execute([$username]);
-
-    $customer = $stmt->fetch();
-
-    if ($customer && password_verify($password, $customer['password'])) {
-
-        session_regenerate_id(true);
-
-        $_SESSION['customer_id'] = $customer['customer_id'];
-        $_SESSION['customer_name'] =
-            $customer['first_name'] . ' ' . $customer['last_name'];
-
-        header("Location: ../index.php");
-        exit();
-
+    if ($username === '' || $password === '') {
+        $error = "Please enter your username and password.";
     } else {
-        $error = "Invalid username or password.";
+        $stmt = $pdo->prepare("
+            SELECT customer_id, username, first_name, last_name, password
+            FROM customers
+            WHERE username = ?
+        ");
+        $stmt->execute([$username]);
+        $customer = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($customer && password_verify($password, $customer['password'])) {
+            session_regenerate_id(true);
+
+            $_SESSION['customer_id'] = $customer['customer_id'];
+            $_SESSION['customer_name'] =
+                $customer['first_name'] . ' ' . $customer['last_name'];
+
+            header("Location: ../index.php");
+            exit;
+        } else {
+            $error = "Incorrect username or password.";
+        }
     }
 }
+
+$pageTitle = "Customer Login | Book Haven";
+require_once '../includes/header.php';
 ?>
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Customer Login</title>
-    <link rel="stylesheet" href="../assets/css/style.css">
-</head>
-<body>
+<style>
+.auth-page {
+    min-height: 75vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    background: #f5f2ec;
+}
 
-<div class="container">
-    <h2>Customer Login</h2>
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    background: white;
+    padding: 38px;
+    border-radius: 16px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.08);
+}
 
-    <?php if ($error): ?>
-        <p style="color:red;">
-            <?= htmlspecialchars($error) ?>
+.auth-logo {
+    text-align: center;
+    font-size: 35px;
+    margin-bottom: 8px;
+}
+
+.auth-card h1 {
+    text-align: center;
+    color: #263b50;
+    margin-bottom: 8px;
+}
+
+.auth-subtitle {
+    text-align: center;
+    color: #777;
+    margin-bottom: 28px;
+}
+
+.auth-form label {
+    display: block;
+    font-weight: 600;
+    margin: 16px 0 7px;
+    color: #333;
+}
+
+.auth-form input {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    box-sizing: border-box;
+    font-size: 15px;
+}
+
+.auth-form input:focus {
+    outline: none;
+    border-color: #263b50;
+    box-shadow: 0 0 0 3px rgba(38,59,80,.1);
+}
+
+.auth-button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 24px;
+    background: #263b50;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.auth-button:hover {
+    background: #3b5874;
+}
+
+.auth-error {
+    background: #ffe8e8;
+    color: #a00000;
+    padding: 12px;
+    border-radius: 7px;
+    margin-bottom: 15px;
+}
+
+.auth-bottom {
+    text-align: center;
+    margin-top: 22px;
+    color: #666;
+}
+
+.auth-bottom a {
+    color: #263b50;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.auth-bottom a:hover {
+    text-decoration: underline;
+}
+</style>
+
+<div class="auth-page">
+    <div class="auth-card">
+
+        <div class="auth-logo">📚</div>
+
+        <h1>Welcome Back!</h1>
+
+        <p class="auth-subtitle">
+            Sign in to continue your Book Haven journey.
         </p>
-    <?php endif; ?>
 
-    <form method="POST">
+        <?php if ($error !== ''): ?>
+            <div class="auth-error">
+                <?= htmlspecialchars($error) ?>
+            </div>
+        <?php endif; ?>
 
-        <input type="text" name="username"
-               placeholder="Username" required>
+        <form method="POST" class="auth-form">
 
-        <input type="password" name="password"
-               placeholder="Password" required>
+            <label for="username">Username</label>
+            <input
+                type="text"
+                id="username"
+                name="username"
+                placeholder="Enter your username"
+                value="<?= htmlspecialchars($_POST['username'] ?? '') ?>"
+                required
+            >
 
-        <button type="submit">Login</button>
+            <label for="password">Password</label>
+            <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Enter your password"
+                required
+            >
 
-    </form>
+            <button type="submit" class="auth-button">
+                Login to Book Haven
+            </button>
 
-    <p>Don't have an account?
-        <a href="register.php">Register here</a>
-    </p>
+        </form>
+
+        <div class="auth-bottom">
+            Don't have an account?
+            <a href="register.php">Create Account</a>
+        </div>
+
+    </div>
 </div>
 
-</body>
-</html>
+<?php require_once '../includes/footer.php'; ?>

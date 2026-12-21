@@ -1,73 +1,102 @@
 
 <?php
-session_start();
-require_once '../config/database.php';
-
-$error = '';
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-
-    $username = trim($_POST['username']);
-    $password = $_POST['password'];
-
-    $stmt = $pdo->prepare(
-        "SELECT * FROM customers WHERE username = ?"
-    );
-    $stmt->execute([$username]);
-
-    $customer = $stmt->fetch();
-
-    if ($customer && password_verify($password, $customer['password'])) {
-
-        session_regenerate_id(true);
-
-        $_SESSION['customer_id'] = $customer['customer_id'];
-        $_SESSION['customer_name'] =
-            $customer['first_name'] . ' ' . $customer['last_name'];
-
-        header("Location: ../index.php");
-        exit();
-
-    } else {
-        $error = "Invalid username or password.";
-    }
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
 }
+
+// Clear all session data.
+$_SESSION = [];
+
+// Delete the session cookie.
+if (ini_get('session.use_cookies')) {
+    $params = session_get_cookie_params();
+
+    setcookie(
+        session_name(),
+        '',
+        time() - 42000,
+        $params['path'],
+        $params['domain'],
+        $params['secure'],
+        $params['httponly']
+    );
+}
+
+// Destroy the session.
+session_destroy();
+
+$pageTitle = "Logout | Book Haven";
+require_once '../includes/header.php';
 ?>
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Customer Login</title>
-    <link rel="stylesheet" href="../assets/css/style.css">
-</head>
-<body>
+<style>
+.logout-page {
+    min-height: 70vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 20px;
+    background: #f5f2ec;
+}
 
-<div class="container">
-    <h2>Customer Login</h2>
+.logout-card {
+    max-width: 450px;
+    width: 100%;
+    background: white;
+    padding: 45px 30px;
+    border-radius: 16px;
+    text-align: center;
+    box-shadow: 0 8px 30px rgba(0,0,0,.08);
+}
 
-    <?php if ($error): ?>
-        <p style="color:red;">
-            <?= htmlspecialchars($error) ?>
+.logout-icon {
+    font-size: 55px;
+    margin-bottom: 15px;
+}
+
+.logout-card h1 {
+    color: #263b50;
+    margin-bottom: 12px;
+}
+
+.logout-card p {
+    color: #666;
+    line-height: 1.6;
+}
+
+.logout-button {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 13px 28px;
+    background: #263b50;
+    color: white;
+    text-decoration: none;
+    border-radius: 8px;
+    font-weight: bold;
+}
+
+.logout-button:hover {
+    background: #3b5874;
+}
+</style>
+
+<div class="logout-page">
+    <div class="logout-card">
+
+        <div class="logout-icon">📚</div>
+
+        <h1>You Have Logged Out!</h1>
+
+        <p>
+            Thank you for visiting Book Haven.
+            We hope to see you again soon!
         </p>
-    <?php endif; ?>
 
-    <form method="POST">
+        <a href="login.php" class="logout-button">
+            Login Again
+        </a>
 
-        <input type="text" name="username"
-               placeholder="Username" required>
-
-        <input type="password" name="password"
-               placeholder="Password" required>
-
-        <button type="submit">Login</button>
-
-    </form>
-
-    <p>Don't have an account?
-        <a href="register.php">Register here</a>
-    </p>
+    </div>
 </div>
 
-</body>
-</html>
+<?php require_once '../includes/footer.php'; ?>
