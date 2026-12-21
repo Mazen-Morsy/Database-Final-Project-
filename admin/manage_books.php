@@ -75,16 +75,16 @@ page_start("Manage Books");
     <td>
       <form method="POST" action="manage_books.php?q=<?= urlencode($q) ?>">
         <input type="hidden" name="isbn" value="<?= h($b['isbn']) ?>">
-        Quantity <input type="number" name="quantity" value="<?= (int)$b['quantity'] ?>" style="width:80px">
-        Copies sold <input type="number" name="sold" min="0" placeholder="0" style="width:70px"><br>
-        Price <input type="number" step="0.01" name="price" value="<?= h($b['price']) ?>" style="width:90px">
-        Threshold <input type="number" name="threshold" min="0" value="<?= (int)$b['threshold'] ?>" style="width:70px">
+        Quantity <input type="number" name="quantity" value="<?= (int)$b['quantity'] ?>" class="input-md">
+        Copies sold <input type="number" name="sold" min="0" placeholder="0" class="input-sm"><br>
+        Price <input type="number" step="0.01" name="price" value="<?= h($b['price']) ?>" class="input-md">
+        Threshold <input type="number" name="threshold" min="0" value="<?= (int)$b['threshold'] ?>" class="input-sm">
         <button type="submit">Save</button>
       </form>
     </td>
   </tr>
   <?php endforeach; ?>
 </table>
-<p style="font-size:13px;color:#777">If "Copies sold" is filled in, it is subtracted from the current stock; otherwise the quantity field is used.</p>
+<p class="note">If "Copies sold" is filled in, it is subtracted from the current stock; otherwise the quantity field is used.</p>
 <?php endif; ?>
 <?php page_end(); ?>
