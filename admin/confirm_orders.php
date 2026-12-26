@@ -9,7 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($id === false) {
         $err = "Invalid order.";
     } else {
-        // The confirm_publisher_order trigger adds the quantity to the book's stock.
+        // hena el "confirm_publisher_order" trigger hwa eli by add el quantity lel book's stock
         $stmt = $pdo->prepare("UPDATE publisher_orders SET status = 'Confirmed' WHERE order_id = ? AND status = 'Pending'");
         $stmt->execute([$id]);
         if ($stmt->rowCount() === 1) {

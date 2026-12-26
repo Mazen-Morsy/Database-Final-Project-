@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         try {
             $before = pending_count($pdo, $isbn);
-            // "Copies sold" lowers the stock; otherwise the quantity is set directly.
+            // "Copies sold" hya el haga el wa7eeda eli btnzel el stock 8er keda el quantity btb2a set directly
             $expr  = $sold > 0 ? 'quantity - ?' : '?';
             $param = $sold > 0 ? $sold : $qty;
             $stmt = $pdo->prepare("UPDATE books SET quantity = $expr, price = ?, threshold = ? WHERE isbn = ?");

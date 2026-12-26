@@ -1,5 +1,6 @@
 <?php
-// Shared by every admin page: session check, DB connection, layout helpers.
+
+// 5alebalak el file da shared by every admin page: session check, DB connection, layout helpers
 session_start();
 if (!isset($_SESSION['admin_id'])) {
     header("Location: login.php");
@@ -17,6 +18,8 @@ function page_start($title) { ?>
 <head>
 <meta charset="UTF-8">
 <title><?= h($title) ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/css/style.css">
 <link rel="stylesheet" href="../assets/css/admin.css">
 </head>

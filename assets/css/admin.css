@@ -1,11 +1,14 @@
-/* ADMIN PAGES - loaded after style.css, so it reuses its variables
-   (--primary, --text, --muted, --white). */
 
 /* LAYOUT */
 
 .admin-page {
     padding-top: 25px;
     padding-bottom: 40px;
+}
+
+.admin-page h1,
+.admin-page h3 {
+    font-family: 'Playfair Display', serif;
 }
 
 .admin-page h1 {
@@ -173,6 +176,7 @@
 }
 
 .login-box h2 {
+    font-family: 'Playfair Display', serif;
     text-align: center;
     font-size: 18px;
     color: var(--muted);
