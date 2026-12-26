@@ -1,9 +1,11 @@
 
 <?php
+// A session allows us to keep information about the user across multiple pages.
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// We used PDO to connect PHP to MySQL and execute database queries securely using prepared statements.
 require_once '../config/database.php';
 
 if (isset($_SESSION['customer_id'])) {
@@ -14,6 +16,8 @@ if (isset($_SESSION['customer_id'])) {
 $error = '';
 $success = '';
 
+// these are the line where we retrieve the data from the user through the form
+// trim : Removes unnecessary spaces from the beginning and end of a string.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
     $firstName = trim($_POST['first_name'] ?? '');
@@ -21,9 +25,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim($_POST['email'] ?? '');
     $phone = trim($_POST['phone'] ?? '');
     $address = trim($_POST['shipping_address'] ?? '');
+    // we didn't use trim for password bec spaces may be intentional parts of the password
     $password = $_POST['password'] ?? '';
     $confirmPassword = $_POST['confirm_password'] ?? '';
 
+
+//Data validations : Before inserting anything into the database, we check whether the submitted information is valid.
     if (
         $username === '' || $firstName === '' ||
         $lastName === '' || $email === '' ||
@@ -38,8 +45,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = "Passwords do not match.";
     } else {
         try {
+            // Instead of storing the customer's original password, we generate a secure password hash.
             $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+            
 
+            // preparing an sql statement
+            // the ? is a placeholder that will recieve values to be inserted
+            // we didn't insert customer_id bec MySQL automatically generates a unique ID for the new customer.
             $stmt = $pdo->prepare("
                 INSERT INTO customers
                 (username, password, first_name, last_name,
@@ -47,6 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 VALUES (?, ?, ?, ?, ?, ?, ?)
             ");
 
+
+           // executing the query and giving it values for the placeholders
             $stmt->execute([
                 $username,
                 $hashedPassword,
@@ -59,8 +73,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $success = "Your account has been created successfully! You can now log in.";
 
-        } catch (PDOException $e) {
+        } catch (PDOException $e) {  //Handles database errors
             if ($e->getCode() === '23000') {
+                //the email and username should be unique
                 $error = "That username or email address is already registered.";
             } else {
                 $error = "Registration failed. Please try again.";
@@ -68,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
-
+////////////////////////////////////////////////////////////////////////////////////////////////////
 $pageTitle = "Create Account | Book Haven";
 require_once '../includes/header.php';
 ?>
