@@ -145,7 +145,7 @@ CREATE TABLE cart_items (
     isbn VARCHAR(20) NOT NULL,
     quantity INT NOT NULL DEFAULT 1,
 
-    PRIMARY KEY (cart_id, isbn),
+    PRIMARY KEY (cart_id, isbn),    --prevents the same book from being inserted twice as separate items in the same cart. Instead, we update its quantity
 
     FOREIGN KEY (cart_id)
         REFERENCES carts(cart_id)
