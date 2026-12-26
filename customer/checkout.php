@@ -12,12 +12,12 @@ if (!isset($_SESSION['customer_id'])) {
     exit;
 }
 
-// Make sure the cart exists.
-if (!isset($_SESSION['cart'])) {
-    $_SESSION['cart'] = [];
-}
-
+// Get the customer's database cart.
 $customerId = (int) $_SESSION['customer_id'];
+$cartStmt = $pdo->prepare("SELECT cart_id FROM carts WHERE customer_id = ?");
+$cartStmt->execute([$customerId]);
+$cartId = (int) $cartStmt->fetchColumn();
+
 $error = '';
 $success = isset($_GET['success']) && $_GET['success'] === '1';
 $orderId = isset($_GET['order_id']) ? (int) $_GET['order_id'] : 0;
@@ -74,7 +74,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
         }
     }
 
-    if ($error === '' && empty($_SESSION['cart'])) {
+    $cartItemsStmt = $pdo->prepare("SELECT isbn, quantity FROM cart_items WHERE cart_id = ?");
+    $cartItemsStmt->execute([$cartId]);
+    $cartItems = $cartItemsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    if ($error === '' && empty($cartItems)) {
         $error = "Your cart is empty.";
     }
 
@@ -87,13 +91,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
         try {
             $pdo->beginTransaction();
 
-            $cartItems = $_SESSION['cart'];
             $total = 0;
             $books = [];
 
             // Lock books and check their stock.
-            foreach ($cartItems as $isbn => $quantity) {
-                $quantity = (int) $quantity;
+            foreach ($cartItems as $cartItem) {
+                $isbn = $cartItem['isbn'];
+                $quantity = (int) $cartItem['quantity'];
 
                 if ($quantity < 1) {
                     throw new Exception("Invalid quantity in your cart.");
@@ -178,11 +182,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                 $total
             ]);
 
+            // Remove purchased items from the customer's database cart.
+            $clearCartStmt = $pdo->prepare("DELETE FROM cart_items WHERE cart_id = ?");
+            $clearCartStmt->execute([$cartId]);
+
             // Finish the transaction.
             $pdo->commit();
-
-            // Clear the cart after successful checkout.
-            $_SESSION['cart'] = [];
 
             header(
                 "Location: checkout.php?success=1&order_id=" . $saleId
@@ -202,28 +207,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
     unset($_POST['card_number'], $_POST['expiry_date']);
 }
 
-// Load current cart information for display.
+// Load current cart information from MySQL for display.
 $cartBooks = [];
 $total = 0;
 
-if (!empty($_SESSION['cart'])) {
+if ($cartId > 0) {
     $stmt = $pdo->prepare("
-        SELECT isbn, title, price, quantity
-        FROM books
-        WHERE isbn = ?
+        SELECT b.isbn, b.title, b.price,
+               ci.quantity AS cart_quantity,
+               (b.price * ci.quantity) AS subtotal
+        FROM cart_items ci
+        JOIN books b ON b.isbn = ci.isbn
+        WHERE ci.cart_id = ?
+        ORDER BY b.title
     ");
+    $stmt->execute([$cartId]);
+    $cartBooks = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    foreach ($_SESSION['cart'] as $isbn => $quantity) {
-        $stmt->execute([$isbn]);
-        $book = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if ($book) {
-            $book['cart_quantity'] = (int) $quantity;
-            $book['subtotal'] = (float) $book['price'] * (int) $quantity;
-
-            $cartBooks[] = $book;
-            $total += $book['subtotal'];
-        }
+    foreach ($cartBooks as $book) {
+        $total += (float) $book['subtotal'];
     }
 }
 
