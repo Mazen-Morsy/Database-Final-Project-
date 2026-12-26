@@ -127,3 +127,33 @@ CREATE TABLE payments (
         REFERENCES sales(sale_id)
         ON DELETE CASCADE
 );
+
+
+USE bookstore;
+
+CREATE TABLE carts (
+    cart_id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT NOT NULL UNIQUE,
+
+    FOREIGN KEY (customer_id)
+        REFERENCES customers(customer_id)
+        ON DELETE CASCADE
+);
+
+CREATE TABLE cart_items (
+    cart_id INT NOT NULL,
+    isbn VARCHAR(20) NOT NULL,
+    quantity INT NOT NULL DEFAULT 1,
+
+    PRIMARY KEY (cart_id, isbn),
+
+    FOREIGN KEY (cart_id)
+        REFERENCES carts(cart_id)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY (isbn)
+        REFERENCES books(isbn)
+        ON DELETE CASCADE,
+
+    CHECK (quantity > 0)
+);
