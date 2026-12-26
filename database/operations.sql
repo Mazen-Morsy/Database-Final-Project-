@@ -21,11 +21,14 @@ DELIMITER ;
 DROP TRIGGER IF EXISTS auto_order_from_publisher;
 DELIMITER //
 CREATE TRIGGER auto_order_from_publisher
-AFTER UPDATE ON books
-FOR EACH ROW
+AFTER UPDATE ON books -- Executes after updating the books table.
+FOR EACH ROW -- Executes once for each affected row
 BEGIN
+    -- we need both conditions to avoid creating unnecessary additional orders
     IF OLD.quantity >= OLD.threshold
        AND NEW.quantity < NEW.threshold THEN
+       -- Creates a new publisher order
+       -- The status automatically becomes Pending
         INSERT INTO publisher_orders (isbn, quantity)
         VALUES (NEW.isbn, 10);
     END IF;
@@ -39,9 +42,12 @@ CREATE TRIGGER confirm_publisher_order
 AFTER UPDATE ON publisher_orders
 FOR EACH ROW
 BEGIN
+    -- Checks that the order status has changed from Pending to Confirmed
+    -- we check OLD and NEW to prevent adding the same ordered quantity multiple times when an already confirmed order is updated again.
     IF OLD.status = 'Pending'
        AND NEW.status = 'Confirmed' THEN
         UPDATE books
+        -- Updates the corresponding book's quantity.
         SET quantity = quantity + NEW.quantity
         WHERE isbn = NEW.isbn;
     END IF;
