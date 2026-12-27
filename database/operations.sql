@@ -58,8 +58,8 @@ DELIMITER ;
 DROP TRIGGER IF EXISTS confirm_publisher_order;
 DELIMITER //
 CREATE TRIGGER confirm_publisher_order
-AFTER UPDATE ON publisher_orders
-FOR EACH ROW
+AFTER UPDATE ON publisher_orders -- Executes after updating the publisher_order table.
+FOR EACH ROW  -- Executes once for each affected row
 BEGIN
     -- Checks that the order status has changed from Pending to Confirmed
     -- we check OLD and NEW to prevent adding the same ordered quantity multiple times when an already confirmed order is updated again.

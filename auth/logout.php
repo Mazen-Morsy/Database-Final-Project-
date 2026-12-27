@@ -3,11 +3,19 @@
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+//We only remove the customer's authentication information from the session and delete the session cookie.
+
 
 // Clear all session data.
+// This replaces the session array with an empty array.
 $_SESSION = [];
+/*This removes all stored session variables, including the customer's authentication information 
+ and any shopping cart data stored in the same session.*/
+
 
 // Delete the session cookie.
+//A cookie is a small piece of data stored in the customer's browser.
+//The session ID connects the browser to the stored session data.During logout, we want to remove this connection.
 if (ini_get('session.use_cookies')) {
     $params = session_get_cookie_params();
 
