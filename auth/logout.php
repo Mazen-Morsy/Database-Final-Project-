@@ -1,10 +1,26 @@
-
 <?php
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 //We only remove the customer's authentication information from the session and delete the session cookie.
 
+//We load the database connection because we need to execute a DELETE query.
+require_once '../config/database.php';
+
+// Clear the current customer's cart from the database before destroying the session.
+if (isset($_SESSION['customer_id'])) {
+    $stmt = $pdo->prepare(
+        //The inner query retrieves the customer's cart ID, and the outer query deletes all items belonging to that cart.
+        "DELETE FROM cart_items
+         WHERE cart_id IN (
+             SELECT cart_id
+             FROM carts
+             WHERE customer_id = ?
+         )"
+    );
+
+    $stmt->execute([$_SESSION['customer_id']]);
+}
 
 // Clear all session data.
 // This replaces the session array with an empty array.
