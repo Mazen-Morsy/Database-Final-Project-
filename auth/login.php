@@ -5,8 +5,9 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 require_once '../config/database.php';
+// Checking if the customer is already logged in
 
-if (isset($_SESSION['customer_id'])) {
+if (isset($_SESSION['customer_id'])) {  //isset() checks whether the session variable exists and is not null.
     header("Location: ../index.php");
     exit;
 }
@@ -14,23 +15,32 @@ if (isset($_SESSION['customer_id'])) {
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    //Receiving data from the frontend
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
 
     if ($username === '' || $password === '') {
         $error = "Please enter your username and password.";
     } else {
+
+        // Preparing the SQL query
+        // We search for the customer using their username.
         $stmt = $pdo->prepare("
             SELECT customer_id, username, first_name, last_name, password
             FROM customers
-            WHERE username = ?
+            WHERE username = ?  
         ");
-        $stmt->execute([$username]);
-        $customer = $stmt->fetch(PDO::FETCH_ASSOC);
-
+        $stmt->execute([$username]);  //This sends the username to the prepared statement and executes the query.
+        $customer = $stmt->fetch(PDO::FETCH_ASSOC); //fetch() retrieves the first matching row from the query result.
+        
+        //1. Does the customer exist?
+        //2. Does the entered password match the stored password hash?
         if ($customer && password_verify($password, $customer['password'])) {
             session_regenerate_id(true);
+           
 
+            //Storing customer information in the session
             $_SESSION['customer_id'] = $customer['customer_id'];
             $_SESSION['customer_name'] =
                 $customer['first_name'] . ' ' . $customer['last_name'];
@@ -38,6 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header("Location: ../index.php");
             exit;
         } else {
+            //Handling incorrect credentials
             $error = "Incorrect username or password.";
         }
     }
