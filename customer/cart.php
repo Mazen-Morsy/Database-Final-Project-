@@ -3,7 +3,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-require_once '../config/database.php';
+require_once '../config/database.php'; // this loads the database connection into $pdo
 
 // Only logged-in customers can use the cart.
 if (!isset($_SESSION['customer_id'])) {

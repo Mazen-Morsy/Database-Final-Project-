@@ -10,6 +10,12 @@ require_once '../config/database.php';
 $search = trim($_GET['search'] ?? '');
 $category = trim($_GET['category'] ?? '');
 
+/*Gets the search keyword and selected category from the URL.
+
+For example: searching for "Python" or selecting "Science" */
+
+
+
 // Search books
 $sql = "
     SELECT
@@ -28,6 +34,13 @@ $sql = "
     LEFT JOIN publishers p ON b.publisher_id = p.publisher_id
     WHERE 1=1
 ";
+/*Retrieves book information, including:
+- ISBN, title, price, category, and quantity.
+- Publisher name.
+- Authors using GROUP_CONCAT() to combine multiple authors into one result.
+LEFT JOIN allows books to appear even if publisher information is missing*/
+
+
 
 $params = [];
 
@@ -53,6 +66,22 @@ if ($search !== '') {
     $params[] = $keyword;
     $params[] = $keyword;
 }
+/*Each line adds the same keyword to the $params array.
+
+Why four times?
+
+Because your SQL query searches in four different fields, probably:
+1. ISBN
+2. Book title
+3. Publisher name
+4. Author name
+Each ? placeholder in the SQL query needs one matching parameter.
+
+In simple words: This code allows the customer to search for the same keyword across four different book details using SQL LIKE. */
+
+
+/*- Searches by ISBN, title, publisher, or author.
+- Filters books by category if one is selected. */
 
 if ($category !== '') {
     $sql .= " AND b.category = ?";
@@ -63,6 +92,12 @@ $sql .= " ORDER BY b.title ASC";
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
+//The ? placeholders and $stmt->execute($params) safely pass user input into the query using prepared statements
+
+// display results,
+/*Fetches all matching books and stores them in $books.
+
+Then the HTML displays each book in a card containing its title, author, publisher, ISBN, category, and price. */
 $books = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
