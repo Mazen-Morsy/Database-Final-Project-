@@ -11,8 +11,13 @@ if (!isset($_SESSION['customer_id'])) {
     header("Location: ../auth/login.php");
     exit;
 }
+/*Checks whether the customer is logged in.
+
+If not, redirects them to the login page. */
+
 
 $customerId = (int) $_SESSION['customer_id'];
+//Gets the logged-in customer's ID and converts it to an integer
 
 // Get this customer's orders and their purchased books.
 $stmt = $pdo->prepare("
@@ -35,13 +40,27 @@ $stmt = $pdo->prepare("
     ORDER BY s.sale_date DESC, s.sale_id DESC
 ");
 
+/*This SQL query retrieves the customer's purchase history.
+
+The tables involved:
+Table	    Purpose
+sales	    Stores the main order information.
+sale_items	Stores the books included in each order.
+books	Provides book details, such as the title.
+Important parts:
+- LEFT JOIN: Connects the tables while keeping orders even if they have no matching items.
+- WHERE s.customer_id = ?: Retrieves only orders belonging to the logged-in customer.
+- ORDER BY ... DESC: Displays the newest orders first.*/
+
 $stmt->execute([$customerId]);
 $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+/*- Executes the SQL query using the customer's ID.
+- Fetches all matching records into an associative array called $rows*/
 
 // Group purchased books under each order.
 $orders = [];
 
-foreach ($rows as $row) {
+foreach ($rows as $row) {       //Checks whether this order has already been added
     $saleId = $row['sale_id'];
 
     if (!isset($orders[$saleId])) {
@@ -56,6 +75,12 @@ foreach ($rows as $row) {
     if ($row['isbn'] !== null) {
         $orders[$saleId]['items'][] = $row;
     }
+    /*Adds the purchased book to the corresponding order.
+
+        Why do we group them?
+
+        Because one order can contain multiple books. We want all those books displayed under the same order instead of displaying the order multiple times.*/
+
 }
 
 $pageTitle = "My Orders | Book Haven";
