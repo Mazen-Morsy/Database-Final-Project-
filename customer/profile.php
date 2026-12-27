@@ -10,18 +10,22 @@ if (!isset($_SESSION['customer_id'])) {
     exit;
 }
 
+//We retrieve the customer ID from the session.
+//this ID tells us which customer we need to retrieve and update.
 $customer_id = $_SESSION['customer_id'];
 $message = "";
 $message_type = "";
 
 // Get the customer's current information
+//The result is stored in $customer
 $stmt = $pdo->prepare("
     SELECT username, first_name, last_name, email, phone, shipping_address
     FROM customers
     WHERE customer_id = ?
 ");
+
 $stmt->execute([$customer_id]);
-$customer = $stmt->fetch(PDO::FETCH_ASSOC);
+$customer = $stmt->fetch(PDO::FETCH_ASSOC);  //fetch() retrieves the first matching row from the query result.
 
 if (!$customer) {
     session_destroy();
@@ -30,6 +34,7 @@ if (!$customer) {
 }
 
 // Update profile when the form is submitted
+//This is where the updated information travels from the frontend to the backend.
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $first_name = trim($_POST['first_name'] ?? '');
     $last_name = trim($_POST['last_name'] ?? '');
@@ -44,6 +49,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $message = "Please enter a valid email address.";
         $message_type = "error";
     } else {
+        //Only if the validations pass does PHP proceed to the database update.
         try {
             $update = $pdo->prepare("
                 UPDATE customers
